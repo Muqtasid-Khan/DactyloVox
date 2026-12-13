@@ -1,6 +1,0 @@
-/* Obsidian Teal: palette override layered on style.css / rooms.css. Variables only plus a few surface rules; no logic touched. */
-:root{--bg:#101b2b;--card:#173f4acc;--line:#2c5663;--ink:#f1eee6;--mut:#a9b7bd;--c1:#d4b477;--c2:#7fc4cf;--ok:#7fd1a8;--bad:#ff7a7a;--sig:#d4b477;--hear:#7fc4cf}
-.aurora{display:none!important}
-body{background:#101b2b}
-:focus-visible{outline:3px solid #d4b477;outline-offset:2px}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
