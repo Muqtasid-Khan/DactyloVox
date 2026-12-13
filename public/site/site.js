@@ -1,6 +1,6 @@
 (()=>{
 // Deployed DactyloVox app (Vercel). Change it here only.
-const APP_URL='https://dactylovox-git-main-danishcorders-projects.vercel.app/';
+const APP_URL='https://dactylovox-six.vercel.app/';
 window.DACTYLOVOX_APP_URL=APP_URL;
 const NAV=[['/welcome.html','Home'],['/how-it-works.html','How it works'],['/status.html','Honest status'],['/privacy.html','Privacy']];
 const path=location.pathname.replace(/\/$/,'')||'/welcome.html';
