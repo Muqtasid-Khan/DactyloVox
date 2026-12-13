@@ -35,29 +35,15 @@ def limiter(request: Request):
     q.append(now)
 
 
-class MemTurn(BaseModel):
-    who: str = Field(max_length=8)
-    text: str = Field(max_length=400)
-
-
 class Polish(BaseModel):
     words: List[str] = Field(max_length=20)
     lang: str = "en"
     context: str = Field("", max_length=400)
-    history: List[MemTurn] = Field(default_factory=list, max_length=24)
-    summary: str = Field("", max_length=800)
-
-
-class Memory(BaseModel):
-    turns: List[MemTurn] = Field(max_length=24)
-    summary: str = Field("", max_length=800)
 
 
 class Suggest(BaseModel):
     heard: str = Field(min_length=1, max_length=400)
     lang: str = "en"
-    history: List[MemTurn] = Field(default_factory=list, max_length=24)
-    summary: str = Field("", max_length=800)
 
 
 class Translate(BaseModel):
@@ -94,17 +80,12 @@ def health():
 
 @app.post("/api/polish", dependencies=[Depends(limiter)])
 def polish(b: Polish):
-    return llm.polish(b.words, b.lang, b.context, [t.model_dump() for t in b.history], b.summary)
+    return llm.polish(b.words, b.lang, b.context)
 
 
 @app.post("/api/suggest", dependencies=[Depends(limiter)])
 def suggest(b: Suggest):
-    return llm.suggest(b.heard, b.lang, [t.model_dump() for t in b.history], b.summary)
-
-
-@app.post("/api/memory", dependencies=[Depends(limiter)])
-def memory(b: Memory):
-    return llm.summarize([t.model_dump() for t in b.turns], b.summary)
+    return llm.suggest(b.heard, b.lang)
 
 
 @app.post("/api/translate", dependencies=[Depends(limiter)])

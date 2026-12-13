@@ -15,7 +15,7 @@ const HINTS = { nohand: ['hand', 'hint_nohand'], ok: ['check', 'hint_ok'], close
 const VIB = { msg: [120, 80, 120], peer: [80], lost: [400], back: [80], ack: [200, 100, 200, 100, 500], sos: [300, 150, 300] };
 
 export async function initRooms(B, health = {}) {
-  const { $, $$, st, api, speak, startListening, labels, template, toast, hooks, tidy, stopDemo, drawHand, fitPts, video } = B;
+  const { $, $$, st, api, speak, startListening, labels, template, toast, hooks, tidy, stopDemo, drawHand, fitPts, video, switchTab } = B;
   const S = {
     lang: ls.get(LSK.lang) || (/^ur/i.test(navigator.language || '') ? 'ur' : 'en'), plain: ls.get(LSK.plain) === '1',
     speakOn: ls.get(LSK.speak) !== '0', mode: 'solo', role: null, client: null, entries: new Map(), sheet: null,
@@ -71,7 +71,8 @@ export async function initRooms(B, health = {}) {
       hooks.word = onSignWord; hooks.unword = unSignWord; hooks.frame = onFrame; hooks.badge = onBadge;
     } else { hooks.word = hooks.unword = hooks.frame = hooks.badge = null; }
     hooks.sheetOpen = () => !!S.sheet;
-    st.tab = 'converse';
+    if (mode === 'solo') switchTab(st.tab);
+    else if (mode === 'signer' || mode === 'hearing') st.tab = 'converse';
     if (mode !== 'solo') applyI18n();
   }
 
@@ -203,23 +204,11 @@ export async function initRooms(B, health = {}) {
     renderLive(); renderStatus(); renderReceipt();
     if (document.visibilityState !== 'hidden') S.client?.setSeen(S.client.after); // "Seen" = shown on a visible screen
   }
-  // Conversation memory for the AI: last 16 text turns plus a running summary of older ones (memory only, never stored).
-  const TEXT_KINDS = new Set(['caption', 'sentence', 'reply', 'text']);
-  function remember(kind, text, mine) {
-    if (!TEXT_KINDS.has(kind) || !text) return;
-    const c = S.convo || (S.convo = []);
-    c.push({ who: mine ? 'me' : 'them', text: String(text).slice(0, 300) });
-    if (c.length > 24) {
-      const old = c.splice(0, 8);
-      api('memory', { turns: old, summary: S.summary || '' }).then(r => { if (r && typeof r.summary === 'string') S.summary = r.summary; }).catch(() => {});
-    }
-  }
-  const memory = () => ({ history: (S.convo || []).slice(-16), summary: S.summary || '' });
   function handleMessages(list, initial) {
     for (const m of list) {
       const mine = m.role === S.role, known = S.entries.get(m.client_id);
       if (known) { known.id = m.id; if (known.status !== 'failed') known.status = 'sent'; continue; }
-      if (DISPLAY.has(m.kind)) { addEntry({ ...m, status: 'sent' }, mine); if (S.role === 'signer') remember(m.kind, m.text, mine); }
+      if (DISPLAY.has(m.kind)) addEntry({ ...m, status: 'sent' }, mine);
       if (initial || mine) { if (initial && !mine && m.kind === 'caption') S.lastHeard = m.text; continue; }
       if (S.role === 'signer') {
         if (m.kind === 'caption') { S.lastHeard = m.text; S.ignoreLive.hearing = S.live.hearing || null; signerAlert('msg', t('al_msg'), 'speech'); suggest(m.text); }
@@ -257,7 +246,6 @@ export async function initRooms(B, health = {}) {
   function sendOwn(kind, text) {
     text = (text || '').trim(); if (!text || !S.client) return null;
     const m = S.client.send(kind, text, S.lang);
-    if (S.role === 'signer') remember(kind, text, true);
     addEntry({ client_id: m.client_id, kind, text, lang: S.lang, role: S.role, id: null, status: 'sending' }, true);
     renderReceipt(); return m;
   }
@@ -294,7 +282,7 @@ export async function initRooms(B, health = {}) {
     for (const x of list) { const b = mk('button', 'rbtn', x); b.type = 'button'; b.dir = 'auto'; b.onclick = () => { sendOwn('reply', x); renderReplies([]); }; box.append(b); }
   }
   async function suggest(heard) {
-    try { const r = await api('suggest', { heard, lang: S.lang, ...memory() }); if (S.lastHeard === heard) renderReplies(r.replies || []); } catch (e) { /* quick buttons still work */ }
+    try { const r = await api('suggest', { heard, lang: S.lang }); if (S.lastHeard === heard) renderReplies(r.replies || []); } catch (e) { /* quick buttons still work */ }
   }
   // preview BEFORE sending: a recognition error is never spoken out loud by surprise
   async function openPreview() {
@@ -302,7 +290,7 @@ export async function initRooms(B, health = {}) {
     S.pv = { text: '', editing: false }; $('#pvWords').textContent = words.join(' · '); $('#pvText').textContent = t('pv_loading'); $('#pvText').hidden = false;
     $('#pvEdit').hidden = true; $('#pvSend').disabled = true; openSheet('shPreview');
     let text = tidy(words);
-    try { const r = await api('polish', { words, lang: S.lang, context: S.lastHeard, ...memory() }); if (r.sentence) text = r.sentence; } catch (e) { /* local fallback */ }
+    try { const r = await api('polish', { words, lang: S.lang, context: S.lastHeard }); if (r.sentence) text = r.sentence; } catch (e) { /* local fallback */ }
     if (!S.sheet || S.sheet.id !== 'shPreview') return;
     S.pv.text = text; $('#pvText').textContent = text; $('#pvSend').disabled = false; $('#pvSend').focus();
   }
@@ -458,7 +446,7 @@ export async function initRooms(B, health = {}) {
     }));
   }
   async function openShare(after) {
-    const code = S.client.session.code, url = location.origin + '/app.html?room=' + code;
+    const code = S.client.session.code, url = location.origin + '/?room=' + code;
     $('#shareCode').textContent = code; $('#shareLink').value = url; $('#shShareBtn').hidden = !navigator.share; S.afterShare = after || null;
     $('#qrBox').replaceChildren(); openSheet('shShare');
     if (await loadQR()) { try { const q = window.qrcode(0, 'M'); q.addData(url); q.make(); $('#qrBox').innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); /*static*/ } catch (e) { /* link and code still work */ } }
@@ -492,7 +480,7 @@ export async function initRooms(B, health = {}) {
   }
   function resetRoomState() {
     S.client?.stop(); S.client = null; micStop(); stopSiren(); stopDemo?.(false); closeSheet(); S.entries.clear(); S.draft = []; S.sos = null; S.pend = '';
-    S.live = {}; S.ignoreLive = {}; S.cursor = { delivered: 0, seen: 0 }; S.peerOnline = false; S.peerEver = false; S.conn = 'connected'; S.seenAt = 0; S.lastHeard = ''; S.convo = []; S.summary = '';
+    S.live = {}; S.ignoreLive = {}; S.cursor = { delivered: 0, seen: 0 }; S.peerOnline = false; S.peerEver = false; S.conn = 'connected'; S.seenAt = 0; S.lastHeard = '';
     ['#sLog', '#hLog'].forEach(s => $(s).replaceChildren()); S.rc.remove(); $('#hSosView').hidden = true; $('#sSos').hidden = true; $('#sBanner').hidden = true;
     $('#sLive').hidden = true; $('#hSigning').hidden = true; $('#hHeard').hidden = true; renderReplies([]);
     if (S.mode === 'signer') stopCamera();

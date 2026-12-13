@@ -2,17 +2,14 @@ import {feat,knn,rules,medoid,fitPts,drawHand} from "./core.mjs";
 import {initRooms} from "./room-ui.js";
 const MP="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const LS='dactylovox.mine.v1',HOLD=12,REC_N=30;
-const st={tab:'converse',seed:[],user:[],AR:4/3,hl:null,demo:null,words:[],heard:'',busy:false,idle:null,
+const LS='dactylovox.mine.v1',GUIDE_SEEN='dactylovox.guide.seen.v1',HOLD=12,REC_N=30;
+const st={tab:'guide',seed:[],user:[],AR:4/3,hl:null,demo:null,words:[],heard:'',busy:false,idle:null,
   cur:null,hold:0,lastEmit:null,gone:0,rec:{n:0,buf:[],label:'',cd:0},listening:false,hist:[],
-  prac:{target:null,score:0,streak:0,best:0},tpl:{},convo:[],summary:''};
+  prac:{target:null,score:0,streak:0,best:0},tpl:{}};
 const all=()=>st.seed.concat(st.user), lang=()=>$('#lang').value;
 // The room UI (room-ui.js) plugs into these; in single-device mode they stay null and nothing changes.
 const hooks={word:null,unword:null,frame:null,badge:null,sheetOpen:null};
 const v=$('#v'),cv=$('#c'),ctx=cv.getContext('2d');
-// Optional live 3D hand (Three.js is only downloaded when the person opens it)
-const h3d={m:null,async toggle(){try{h3d.m??=await import('./hand3d.js');h3d.m.isOpen()?h3d.m.close():h3d.m.open()}catch(e){toast('3D view needs WebGL on this device')}}};
-{const b=document.createElement('button');b.id='h3dBtn';b.type='button';b.textContent='3D';b.title='Live 3D hand view';b.setAttribute('aria-label','Toggle live 3D hand view');b.onclick=h3d.toggle;document.body.append(b)}
 
 // ---------- helpers ----------
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2600)}
@@ -55,16 +52,7 @@ function addWord(l){
   if($('#auto').checked)st.idle=setTimeout(send,3500);
 }
 const tidy=w=>{const s=w.join(' ');return s?s[0].toUpperCase()+s.slice(1)+(/[.!?]$/.test(s)?'':'.'):''};
-// Conversation memory: last 16 turns are sent with each request; older turns are compressed into a short summary.
-// Kept in memory only (cleared on reload) so nothing about a conversation is stored on the device or server.
-function remember(who,text){
-  st.convo.push({who,text:String(text).slice(0,300)});
-  if(st.convo.length>24){const old=st.convo.splice(0,8);
-    api('memory',{turns:old,summary:st.summary}).then(r=>{if(r&&typeof r.summary==='string')st.summary=r.summary}).catch(()=>{})}
-}
-const memory=()=>({history:st.convo.slice(-16),summary:st.summary});
 function addLog(who,text,engine){
-  remember(who==='me'?'me':'them',text);
   const l=$('#log');l.querySelector('.empty')?.remove();
   const d=document.createElement('div');d.className='b '+who;d.dir='auto';
   d.innerHTML=`${esc(text)}<small>${who==='me'?'You':'They'}${engine==='groq'?' · Groq AI':''}</small>`;
@@ -74,7 +62,7 @@ async function send(){
   if(st.busy||!st.words.length)return;clearTimeout(st.idle);st.busy=true;$('#send').disabled=true;
   const words=st.words.slice();st.words=[];renderWords();
   let sentence=tidy(words),engine='local';
-  if($('#polish').checked){try{const r=await api('polish',{words,lang:lang(),context:st.heard,...memory()});sentence=r.sentence;engine=r.engine}catch(e){}}
+  if($('#polish').checked){try{const r=await api('polish',{words,lang:lang(),context:st.heard});sentence=r.sentence;engine=r.engine}catch(e){}}
   addLog('me',sentence,engine);st.heard='';speak(sentence);
   st.busy=false;$('#send').disabled=false;
 }
@@ -136,7 +124,7 @@ function startListening({lang:L=lang(),onInterim,onFinal,onEnd,onError,onBusy}={
 let listenCtl=null;
 function heardFinal(t){
   t=(t||'').trim();if(!t)return;st.heard=t;addLog('them',t);$('#caption').textContent=t;
-  api('suggest',{heard:t,lang:lang(),...memory()}).then(r=>{
+  api('suggest',{heard:t,lang:lang()}).then(r=>{
     const box=$('#suggest');box.innerHTML='';
     r.replies.forEach(x=>{const b=document.createElement('button');b.textContent=x;b.dir='auto';b.onclick=()=>{addLog('me',x,r.engine);st.heard='';speak(x);box.innerHTML=''};box.append(b)});
   }).catch(()=>{});
@@ -158,7 +146,7 @@ function predict(p){
   const k=knn(f,all());if(k)return {l:k.l,src:'learned',conf:k.conf};
   const r=rules(p,st.AR);return r?{l:r.l,src:'built-in',conf:r.conf}:null;
 }
-function badge(label,src,p){$('#bLabel').textContent=label;$('#bSrc').textContent=src;$('#ring').style.setProperty('--p',p);hooks.badge?.(label,src,p);h3d.m?.label(label,src)}
+function badge(label,src,p){$('#bLabel').textContent=label;$('#bSrc').textContent=src;$('#ring').style.setProperty('--p',p);hooks.badge?.(label,src,p)}
 function onPred(r){
   if(!r){st.cur=null;st.hold=0;badge('?','unknown sign',0);return}
   if(r.l===st.cur)st.hold++;else{st.cur=r.l;st.hold=1}
@@ -179,8 +167,8 @@ function frame(){
   const t0=performance.now(),res=st.hl.detectForVideo(v,t0);msAcc+=performance.now()-t0;
   if(++fc===20){$('#fps').textContent=`${(msAcc/20).toFixed(0)} ms/frame on-device`;fc=0;msAcc=0}
   const p=res.landmarks?.[0];
-  if(!p){if(++st.gone>15){st.lastEmit=null;st.cur=null;st.hold=0}badge('–','no hand',0);hooks.frame?.(null,st.AR);h3d.m?.update(null);return}
-  st.gone=0;hooks.frame?.(p,st.AR);h3d.m?.update(p,st.AR);
+  if(!p){if(++st.gone>15){st.lastEmit=null;st.cur=null;st.hold=0}badge('–','no hand',0);hooks.frame?.(null,st.AR);return}
+  st.gone=0;hooks.frame?.(p,st.AR);
   drawHand(ctx,p.map(q=>[q.x*cv.width,q.y*cv.height]),{lw:4,glow:14});
   if(st.rec.n>0){
     st.rec.buf.push(feat(p,st.AR).map(x=>+x.toFixed(2)));st.rec.n--;$('#tBar').style.width=((REC_N-st.rec.n)/REC_N*100)+'%';
@@ -290,17 +278,26 @@ $$('.qb').forEach(b=>b.onclick=()=>{switchTab('coach');ask(b.textContent)});
 
 // ---------- tabs / misc ----------
 function switchTab(t){
-  st.tab=t;$$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  st.tab=t;
+  if(t!=='guide'){try{localStorage.setItem(GUIDE_SEEN,'1')}catch(e){}}
+  $$('.tabs button').forEach(b=>{
+    const active=b.dataset.tab===t;
+    b.classList.toggle('on',active);b.setAttribute('aria-selected',String(active));
+  });
   $$('.pane').forEach(p=>p.hidden=p.id!=='tab-'+t);
   if(t==='practice'&&!st.prac.target)nextTarget();
 }
 $$('.tabs button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+$('#guideCall').onclick=()=>switchTab('converse');
+$('#guideDemo').onclick=()=>{switchTab('converse');startDemo()};
+$('#assistantFab').onclick=()=>{switchTab('coach');$('#msg').focus()};
 $('#bigText').onclick=()=>document.documentElement.classList.toggle('big');
 $('#lang').onchange=()=>{if(st.listening){toggleListen();toggleListen()}};
 
 // ---------- boot ----------
 (async()=>{
   try{st.user=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){}
+  try{if(localStorage.getItem(GUIDE_SEEN)==='1')switchTab('converse')}catch(e){}
   try{st.seed=await (await fetch('/seed.json')).json()}catch(e){toast('Could not load starter signs')}
   renderVocab();renderWords();
   let h={};
