@@ -458,7 +458,7 @@ export async function initRooms(B, health = {}) {
     }));
   }
   async function openShare(after) {
-    const code = S.client.session.code, url = location.origin + '/?room=' + code;
+    const code = S.client.session.code, url = location.origin + '/app.html?room=' + code;
     $('#shareCode').textContent = code; $('#shareLink').value = url; $('#shShareBtn').hidden = !navigator.share; S.afterShare = after || null;
     $('#qrBox').replaceChildren(); openSheet('shShare');
     if (await loadQR()) { try { const q = window.qrcode(0, 'M'); q.addData(url); q.make(); $('#qrBox').innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); /*static*/ } catch (e) { /* link and code still work */ } }
