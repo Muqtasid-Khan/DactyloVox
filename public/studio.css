@@ -1,0 +1,16 @@
+@font-face{font-family:'Space Grotesk';font-weight:500;font-display:swap;src:url(/vendor/fonts/space-grotesk-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-display:swap;src:url(/vendor/fonts/space-grotesk-latin-700-normal.woff2) format('woff2')}
+/* DactyloVox identity: near-black, cyan primary, coral secondary. Variables first so existing screens inherit it. */
+:root{--bg:#090b0d;--card:#111719cc;--line:#1f2b2d;--ink:#f4f5f3;--mut:#929a9c;--c1:#10d5d2;--c2:#ff795f;--ok:#28bdb8;--bad:#ff795f;--sig:#10d5d2;--hear:#ff795f}
+body{background:#090b0d}.aurora{display:none!important}
+:focus-visible{outline:3px solid #10d5d2;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#h3dBtn{position:fixed;left:14px;bottom:14px;z-index:30;min-width:52px;min-height:52px;border-radius:50%;border:1.5px solid #10d5d2;background:#111719e6;color:#10d5d2;font:700 .95rem system-ui;cursor:pointer;box-shadow:0 0 22px #10d5d233}
+#h3d{position:fixed;right:14px;bottom:14px;z-index:31;width:min(360px,calc(100vw - 28px));border:1px solid #10d5d255;border-radius:14px;background:#0d1315b8;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 0 40px #10d5d222,0 20px 50px #0009;color:#f4f5f3;font:14px system-ui;overflow:hidden}
+#h3d header{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid #1f2b2d}#h3d header small{color:#ff795f;flex:1}
+#h3d header button{min-width:44px;min-height:44px;background:none;border:1px solid #2a3a3c;border-radius:8px;color:#f4f5f3;font-size:1.3rem;cursor:pointer}
+#h3d .h3dc{height:min(300px,42vh);touch-action:none;cursor:grab}#h3d canvas{width:100%;height:100%;display:block}
+#h3d p{margin:0;padding:10px 14px 14px;font:600 1.15rem system-ui;color:#10d5d2;text-align:center}
+@media(max-width:600px){#h3d{left:14px;right:14px;width:auto}}
+body{font-family:'Space Grotesk',system-ui,'Noto Nastaliq Urdu',sans-serif;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:72px 72px}
+button,input,select,textarea{font-family:inherit}
