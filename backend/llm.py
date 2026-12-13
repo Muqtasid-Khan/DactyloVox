@@ -54,6 +54,61 @@ def _clean(s, n=220):
     return lines[0].strip().strip('"“”\'').strip()[:n] if lines else ""
 
 
+# ---------- conversation memory ----------
+MAX_TURNS, MAX_CHARS, MAX_SUMMARY = 16, 300, 700
+
+
+def clean_history(history):
+    """Accepts [{who: 'me'|'them', text}] (or role/content); returns at most MAX_TURNS trimmed, validated turns."""
+    out = []
+    for h in (history or [])[-MAX_TURNS:]:
+        h = h if isinstance(h, dict) else {}
+        who = "me" if h.get("who", h.get("role")) in ("me", "user") else "them"
+        text = str(h.get("text", h.get("content", "")))[:MAX_CHARS].strip()
+        if text:
+            out.append({"who": who, "text": text})
+    return out
+
+
+def history_block(history, summary=""):
+    """Plain-text transcript used as prompt context. 'Me' is the signing user; 'Them' is the other person."""
+    lines = []
+    if summary.strip():
+        lines.append("Earlier in this conversation (summary): " + summary.strip()[:MAX_SUMMARY])
+    lines += [("Me: " if h["who"] == "me" else "Them: ") + h["text"] for h in clean_history(history)]
+    return "\n".join(lines)
+
+
+def merge_spelled(words):
+    """Fingerspelled runs of 3+ single letters become one word: ['A','L','I'] -> 'ALI'. Other tokens are untouched."""
+    out, run = [], []
+    def flush():
+        if len(run) >= 3: out.append("".join(run).capitalize())
+        else: out.extend(run)
+        run.clear()
+    for w in words:
+        w = w.strip()
+        if len(w) == 1 and w.isalpha(): run.append(w)
+        else:
+            flush()
+            if w: out.append(w)
+    flush()
+    return out
+
+
+def summarize(old_turns, prev_summary=""):
+    """Compress older turns into a short running summary. Without a model the previous summary is kept unchanged."""
+    turns = clean_history(old_turns)
+    if not turns:
+        return {"summary": prev_summary[:MAX_SUMMARY], "engine": "none"}
+    sys_p = ("Summarise this conversation memory in under 80 words: names, needs, decisions, open questions, who said what. "
+             "Use only what is written. Output the summary only.")
+    user = history_block(turns, prev_summary)
+    txt = chat([{"role": "system", "content": sys_p}, {"role": "user", "content": user}], max_tokens=300)
+    s = " ".join((txt or "").split())[:MAX_SUMMARY]
+    return {"summary": s, "engine": "groq"} if s else {"summary": prev_summary[:MAX_SUMMARY], "engine": "none"}
+
+
 # ---------- sentence builder ----------
 def polish_fallback(words, lang="en"):
     ws = [w.strip() for w in words if w.strip()]
@@ -69,13 +124,16 @@ def polish_fallback(words, lang="en"):
     return s if s[-1] in ".!?" else s + "."
 
 
-def polish(words, lang="en", context=""):
-    words = [w for w in words if w.strip()][:20]
+def polish(words, lang="en", context="", history=None, summary=""):
+    words = merge_spelled([w for w in words if w.strip()][:20])
     sys_p = ("You are the voice of a person who communicates with hand-gesture keywords. Turn the keywords into ONE "
              f"short, natural, first-person sentence in {LANG.get(lang, 'English')}. If the other person's last message "
              "is given, make the sentence a fitting reply to it. Use only the meaning of the keywords: never add names, "
-             "numbers, places or facts. Output the sentence only, no quotes.")
-    user = "Keywords: " + ", ".join(words) + (f"\nOther person said: {context[:300]}" if context else "")
+             "numbers, places or facts, except that facts already stated in the conversation may be used. A keyword written in "
+             "capitals-first like a name was fingerspelled: keep its spelling. Output the sentence only, no quotes.")
+    convo = history_block(history, summary)
+    user = (f"Conversation so far:\n{convo}\n\n" if convo else "") + "Keywords: " + ", ".join(words) + \
+           (f"\nOther person said: {context[:300]}" if context and not convo else "")
     txt = chat([{"role": "system", "content": sys_p}, {"role": "user", "content": user}], max_tokens=300) if words else None
     s = _clean(txt)
     if s:
@@ -93,11 +151,12 @@ def suggest_fallback(heard, lang="en"):
     return ["Thank you.", "Okay.", "I need some help, please."]
 
 
-def suggest(heard, lang="en"):
+def suggest(heard, lang="en", history=None, summary=""):
     sys_p = ("A person with limited speech replies by tapping short phrases. Given what the other person just said, "
-             f"write 3 distinct, very short (max 7 words), polite replies in {LANG.get(lang, 'English')}. "
+             f"write 3 distinct, very short (max 7 words), polite replies in {LANG.get(lang, 'English')} that fit the whole conversation, "
+             "not just the last line. "
              'Return JSON only: {"replies": ["...", "...", "..."]}')
-    d = _json(chat([{"role": "system", "content": sys_p}, {"role": "user", "content": heard[:400]}],
+    d = _json(chat([{"role": "system", "content": sys_p}, {"role": "user", "content": (history_block(history, summary) + "\n\nLatest: " if history or summary else "") + heard[:400]}],
                    json_mode=True, max_tokens=400) or "")
     reps = [_clean(x, 80) for x in (d or {}).get("replies", []) if isinstance(x, str)][:3]
     if len(reps) >= 2:
