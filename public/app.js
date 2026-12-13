@@ -5,7 +5,7 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const LS='dactylovox.mine.v1',HOLD=12,REC_N=30;
 const st={tab:'converse',seed:[],user:[],AR:4/3,hl:null,demo:null,words:[],heard:'',busy:false,idle:null,
   cur:null,hold:0,lastEmit:null,gone:0,rec:{n:0,buf:[],label:'',cd:0},listening:false,hist:[],
-  prac:{target:null,score:0,streak:0,best:0},tpl:{}};
+  prac:{target:null,score:0,streak:0,best:0},tpl:{},convo:[],summary:''};
 const all=()=>st.seed.concat(st.user), lang=()=>$('#lang').value;
 // The room UI (room-ui.js) plugs into these; in single-device mode they stay null and nothing changes.
 const hooks={word:null,unword:null,frame:null,badge:null,sheetOpen:null};
@@ -52,7 +52,16 @@ function addWord(l){
   if($('#auto').checked)st.idle=setTimeout(send,3500);
 }
 const tidy=w=>{const s=w.join(' ');return s?s[0].toUpperCase()+s.slice(1)+(/[.!?]$/.test(s)?'':'.'):''};
+// Conversation memory: last 16 turns are sent with each request; older turns are compressed into a short summary.
+// Kept in memory only (cleared on reload) so nothing about a conversation is stored on the device or server.
+function remember(who,text){
+  st.convo.push({who,text:String(text).slice(0,300)});
+  if(st.convo.length>24){const old=st.convo.splice(0,8);
+    api('memory',{turns:old,summary:st.summary}).then(r=>{if(r&&typeof r.summary==='string')st.summary=r.summary}).catch(()=>{})}
+}
+const memory=()=>({history:st.convo.slice(-16),summary:st.summary});
 function addLog(who,text,engine){
+  remember(who==='me'?'me':'them',text);
   const l=$('#log');l.querySelector('.empty')?.remove();
   const d=document.createElement('div');d.className='b '+who;d.dir='auto';
   d.innerHTML=`${esc(text)}<small>${who==='me'?'You':'They'}${engine==='groq'?' · Groq AI':''}</small>`;
@@ -62,7 +71,7 @@ async function send(){
   if(st.busy||!st.words.length)return;clearTimeout(st.idle);st.busy=true;$('#send').disabled=true;
   const words=st.words.slice();st.words=[];renderWords();
   let sentence=tidy(words),engine='local';
-  if($('#polish').checked){try{const r=await api('polish',{words,lang:lang(),context:st.heard});sentence=r.sentence;engine=r.engine}catch(e){}}
+  if($('#polish').checked){try{const r=await api('polish',{words,lang:lang(),context:st.heard,...memory()});sentence=r.sentence;engine=r.engine}catch(e){}}
   addLog('me',sentence,engine);st.heard='';speak(sentence);
   st.busy=false;$('#send').disabled=false;
 }
@@ -124,7 +133,7 @@ function startListening({lang:L=lang(),onInterim,onFinal,onEnd,onError,onBusy}={
 let listenCtl=null;
 function heardFinal(t){
   t=(t||'').trim();if(!t)return;st.heard=t;addLog('them',t);$('#caption').textContent=t;
-  api('suggest',{heard:t,lang:lang()}).then(r=>{
+  api('suggest',{heard:t,lang:lang(),...memory()}).then(r=>{
     const box=$('#suggest');box.innerHTML='';
     r.replies.forEach(x=>{const b=document.createElement('button');b.textContent=x;b.dir='auto';b.onclick=()=>{addLog('me',x,r.engine);st.heard='';speak(x);box.innerHTML=''};box.append(b)});
   }).catch(()=>{});
