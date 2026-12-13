@@ -1,3 +1,5 @@
+@font-face{font-family:'Space Grotesk';font-weight:500;font-display:swap;src:url(/vendor/fonts/space-grotesk-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-display:swap;src:url(/vendor/fonts/space-grotesk-latin-700-normal.woff2) format('woff2')}
 /* DactyloVox identity: near-black, cyan primary, coral secondary. Variables first so existing screens inherit it. */
 :root{--bg:#090b0d;--card:#111719cc;--line:#1f2b2d;--ink:#f4f5f3;--mut:#929a9c;--c1:#10d5d2;--c2:#ff795f;--ok:#28bdb8;--bad:#ff795f;--sig:#10d5d2;--hear:#ff795f}
 body{background:#090b0d}.aurora{display:none!important}
@@ -10,3 +12,5 @@ body{background:#090b0d}.aurora{display:none!important}
 #h3d .h3dc{height:min(300px,42vh);touch-action:none;cursor:grab}#h3d canvas{width:100%;height:100%;display:block}
 #h3d p{margin:0;padding:10px 14px 14px;font:600 1.15rem system-ui;color:#10d5d2;text-align:center}
 @media(max-width:600px){#h3d{left:14px;right:14px;width:auto}}
+body{font-family:'Space Grotesk',system-ui,'Noto Nastaliq Urdu',sans-serif;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:72px 72px}
+button,input,select,textarea{font-family:inherit}

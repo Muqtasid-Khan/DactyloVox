@@ -20,3 +20,10 @@ def test_3d_view_uses_only_vendored_three_and_live_landmarks():
     j = (ROOT / "public/hand3d.js").read_text(encoding="utf-8")
     assert '"/vendor/three.module.min.js"' in j and "http" not in j.replace("// ", "")
     assert "export function update(p" in j            # driven by landmarks, no canned gesture data
+
+def test_first_visit_goes_to_landing_but_deep_links_do_not():
+    h = c.get("/").text
+    assert 'location.replace("/welcome.html")' in h and "!location.search" in h   # only a bare '/' redirects
+    w = (ROOT / "public/welcome.html").read_text(encoding="utf-8")
+    assert 'href="/?solo=1"' in w and 'href="/?app=1"' in w
+    assert c.get("/vendor/fonts/space-grotesk-latin-700-normal.woff2").status_code == 200
