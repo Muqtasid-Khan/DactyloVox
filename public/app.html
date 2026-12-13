@@ -2,11 +2,12 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>App | DactyloVox</title><meta name="theme-color" content="#090b0d"><link rel="stylesheet" href="/site/site.css"></head>
 <body class="appmode" data-scene="none"><div id="site-nav"></div>
-<div class="appwrap"><div class="load" id="load"><div><div class="cube"><i></i><i></i><i></i><i></i></div>Starting DactyloVox…<br><a href="/?app=1" style="color:var(--cy)">Open full screen</a></div></div>
+<div class="appwrap"><div class="load" id="load"><div><div class="cube"><i></i><i></i><i></i><i></i></div>Starting DactyloVox…<br><a id="full" href="#" target="_blank" rel="noopener" style="color:var(--cy)">Open full screen</a></div></div>
 <iframe id="appf" title="DactyloVox app" allow="camera;microphone;autoplay;clipboard-write;fullscreen" hidden></iframe></div>
 <script src="/site/site.js"></script>
 <script>
-var q=new URLSearchParams(location.search),f=document.getElementById('appf'),u='/?app=1';
-if(q.get('room'))u='/?room='+encodeURIComponent(q.get('room'));else if(q.get('mode')==='solo')u='/?solo=1';
+var q=new URLSearchParams(location.search),f=document.getElementById('appf'),B=window.DACTYLOVOX_APP_URL,u=B+'?app=1';
+if(q.get('room'))u=B+'?room='+encodeURIComponent(q.get('room'));else if(q.get('mode')==='solo')u=B+'?solo=1';
+document.getElementById('full').href=u;
 f.onload=function(){f.hidden=false;document.getElementById('load').classList.add('off')};f.src=u;
 </script></body></html>

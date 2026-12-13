@@ -1,8 +1,11 @@
 (()=>{
+// Deployed DactyloVox app (Vercel). Change it here only.
+const APP_URL='https://dactylovox-git-main-danishcorders-projects.vercel.app/';
+window.DACTYLOVOX_APP_URL=APP_URL;
 const NAV=[['/welcome.html','Home'],['/how-it-works.html','How it works'],['/status.html','Honest status'],['/privacy.html','Privacy']];
 const path=location.pathname.replace(/\/$/,'')||'/welcome.html';
 const nav=document.getElementById('site-nav');
-if(nav)nav.outerHTML=`<header class="nav"><div class="w"><a class="logo" href="/welcome.html">Dactylo<i>Vox</i></a><button class="burger" aria-label="Menu" aria-expanded="false">☰</button><nav class="nl" aria-label="Main">${NAV.map(([h,t])=>`<a href="${h}"${path===h?' aria-current="page"':''}>${t}</a>`).join('')}<a href="/app.html?mode=solo"${path==='/app.html'?' aria-current="page"':''}>Sign to Speech</a></nav><a class="btn b1 sm" href="/app.html">Open app →</a></div></header>`;
+if(nav)nav.outerHTML=`<header class="nav"><div class="w"><a class="logo" href="/welcome.html">Dactylo<i>Vox</i></a><button class="burger" aria-label="Menu" aria-expanded="false">☰</button><nav class="nl" aria-label="Main">${NAV.map(([h,t])=>`<a href="${h}"${path===h?' aria-current="page"':''}>${t}</a>`).join('')}<a href="/app.html?mode=solo"${path==='/app.html'?' aria-current="page"':''}>Sign to Speech</a></nav><a class="btn b1 sm" href="${APP_URL}" target="_blank" rel="noopener">Open app →</a></div></header>`;
 const foot=document.getElementById('site-foot');
 if(foot)foot.outerHTML=`<footer class="foot"><div class="w"><span>Dactylo<b style="color:#10d5d2">Vox</b>: Hands in. Voice out.</span><span>Not a medical device or an interpreter replacement. Keep a human fallback for emergencies.</span><a href="https://github.com/Muqtasid-Khan/DactyloVox">Source and feedback</a></div></footer>`;
 const bg=document.querySelector('.burger'),nl=document.querySelector('.nl');
